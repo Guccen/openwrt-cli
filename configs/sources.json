@@ -1,7 +1,7 @@
 {
   "jdcloud-ax1800": {
     "url": "https://github.com/LiBwrt/LibWrt.git",
-    "revision": "a151272502f075bfc5b708e8e696870aa2c48868",
+    "revision": "4923bfe4d1a6f62966b476d1441fe1c781f6e26e",
     "version": "25.12-nss",
     "feeds": {
       "packages": {
@@ -16,7 +16,7 @@
   },
   "phicomm-n1": {
     "url": "https://github.com/immortalwrt/immortalwrt.git",
-    "revision": "84b665b5de552e297d0f7d755b88a46fc0cfeb13",
+    "revision": "7e9c221aed5a738a24d2665dc80184a84c9ec595",
     "version": "openwrt-25.12",
     "feeds": {
       "packages": {
