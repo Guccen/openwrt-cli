@@ -2,6 +2,8 @@ name: Code and UI checks
 
 on:
   push:
+    branches:
+      - "**"
     paths-ignore:
       - "docs/**"
       - "**/*.md"
