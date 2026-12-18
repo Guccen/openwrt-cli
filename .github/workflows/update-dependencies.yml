@@ -1,0 +1,137 @@
+name: Weekly dependency updates
+
+on:
+  schedule:
+    # 每周一 10:00（Asia/Shanghai，对应 UTC 02:00）自动检查并更新依赖
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 更新范围
+        type: choice
+        default: all
+        options:
+          - all
+          - npm
+          - firmware
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-dependencies
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Check and update dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      TZ: Asia/Shanghai
+      SCOPE: ${{ inputs.scope || 'all' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Check and update dependency pins
+        id: update
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p build
+          python3 scripts/update_dependencies.py --scope "$SCOPE" --summary-file build/dependency-updates.md
+          cat build/dependency-updates.md >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$(git status --porcelain -- package.json configs/sources.json)" ]]; then
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Bun
+        if: steps.update.outputs.has_changes == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - name: Refresh frontend lockfile and formatting
+        if: steps.update.outputs.has_changes == 'true'
+        run: |
+          if [[ -n "$(git status --porcelain -- package.json)" ]]; then
+            bun install
+            bun run format
+          else
+            bun install --frozen-lockfile
+          fi
+
+      - name: Check and build frontend
+        if: steps.update.outputs.has_changes == 'true'
+        run: bun run check
+
+      - name: Prepare native ucode for script tests
+        if: steps.update.outputs.has_changes == 'true'
+        run: bash scripts/prepare-test-ucode.sh
+
+      - name: Check firmware configuration and scripts
+        if: steps.update.outputs.has_changes == 'true'
+        run: |
+          python3 - <<'PY'
+          import unittest
+          suite = unittest.defaultTestLoader.discover("tests/firmware")
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          if not result.wasSuccessful() or result.skipped:
+              raise SystemExit("固件脚本测试失败或存在被跳过的用例")
+          PY
+          python3 -m compileall -q scripts tests/runtime
+          for script in scripts/*.sh files/router-defaults.sh files/n1/etc/uci-defaults/00-router-ui-storage files/n1/usr/libexec/router-ui/expand-rootfs package/router-ui/files/router.maintenance package/router-ui/files/router.status package/router-ui/files/router.diagnostics package/router-ui/files/led-state package/router-ui/files/router-ui-led package/router-ui/files/router-ui-led-boot package/router-ui/files/led-hotplug package/router-ui/files/led-defaults package/router-ui/files/scheduled-reboot package/router-ui/files/schedule-defaults; do bash -n "$script"; done
+
+      - name: Install browser for smoke tests
+        if: steps.update.outputs.has_changes == 'true'
+        run: bunx playwright install --with-deps chromium
+
+      - name: Run browser smoke tests
+        if: steps.update.outputs.has_changes == 'true'
+        run: |
+          bun run test:smoke
+          bunx playwright test --list
+
+      - name: Create or update dependency PR
+        if: steps.update.outputs.has_changes == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BRANCH="chore/weekly-dependencies"
+          TITLE="chore: 每周自动更新项目与固件依赖"
+          if [[ -n "$(git status --porcelain -- .github/workflows)" ]]; then
+            echo "自动更新不允许修改工作流文件" >&2
+            exit 1
+          fi
+          git add -u
+          if git diff --cached --quiet; then
+            echo "无已跟踪变更需要提交"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git commit -m "$TITLE"
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+
+          {
+            echo "本 PR 由每周定时依赖更新工作流自动生成，并已在本次运行中完成前端检查、构建、浏览器冒烟测试、固件脚本测试及上游补丁兼容性校验。"
+            echo ""
+            cat build/dependency-updates.md
+            echo ""
+            echo "工作流记录：https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > build/pr-body.md
+
+          existing=$(gh pr list --state open --head "$BRANCH" --json number --jq '.[0].number // ""')
+          if [[ -n "$existing" ]]; then
+            gh pr edit "$existing" --title "$TITLE" --body-file build/pr-body.md
+          else
+            gh pr create --base "${{ github.event.repository.default_branch }}" --head "$BRANCH" \
+              --title "$TITLE" --body-file build/pr-body.md
+          fi
