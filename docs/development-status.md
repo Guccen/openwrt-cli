@@ -1,6 +1,14 @@
 # 开发进度与验收边界
 
-更新日期：2026-11-06。当前开发版本为 `router-ui` 0.10.10。代码实现、虚拟机验收和实机验收分别记录。
+更新日期：2026-12-18。当前开发版本为 `router-ui` 0.10.11。代码实现、虚拟机验收和实机验收分别记录。
+
+## 0.10.11 依赖与上游源码同步及自动更新 CI
+
+升级前端运行时与开发工具链依赖至最新版本，Bun 升级至 `1.4.5` 并由 `code-checks.yml` 通过 `package.json` 统一读取版本。
+
+同步 `configs/sources.json` 中的 AX1800 LiBwrt、N1 ImmortalWrt、packages/NSS feeds、ophub 打包器及其依赖至对应维护分支最新提交，N1 内核从已清理的 `6.18.59` 升级至 `6.18.68`（含官方 SHA-256 校验值），包含上游 `dnsmasq 2.93-r4` 修复并解决 N1 打包下载 404 问题。
+
+新增每周定时依赖更新工作流（`.github/workflows/update-dependencies.yml`）及更新脚本（`scripts/update_dependencies.py`），在提交 PR 前自动校验上游补丁兼容性、前端检查、固件脚本测试与浏览器冒烟测试。
 
 ## 0.10.10 网络配置可靠性与性能优化
 
