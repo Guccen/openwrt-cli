@@ -28,8 +28,8 @@
   "n1_packager": {
     "url": "https://github.com/ophub/amlogic-s9xxx-openwrt.git",
     "revision": "0e7165b97d1de58dea635c05cb724f6fece22b0f",
-    "kernel": "6.18.68",
-    "kernel_sha256": "e20881ba970e83245bbbaa58590fe8bdf4898b112b314e0686c5ed358c28a89c",
+    "kernel": "6.18.67",
+    "kernel_sha256": "e030931bdaac806e4688c7e2660052c044e65a8631e05a0d09e6c10bb77fa851",
     "dependencies": {
       "https://github.com/ophub/u-boot": "8bd482373bbcb28b5b663277bb228bbcd6867597",
       "https://github.com/ophub/firmware": "5f5a4746995dac6d02c59bc7d4d6073dad5ee283",
