@@ -1,40 +1,40 @@
 {
   "jdcloud-ax1800": {
     "url": "https://github.com/LiBwrt/LibWrt.git",
-    "revision": "4923bfe4d1a6f62966b476d1441fe1c781f6e26e",
+    "revision": "0baf5dbda5951e2b907e8245492ff1e15cfd7bb1",
     "version": "25.12-nss",
     "feeds": {
       "packages": {
         "url": "https://github.com/immortalwrt/packages.git",
-        "revision": "6f8f6461e8a6a0bbc134592d12353700fe698506"
+        "revision": "8d87bed9f6714dfdafe807aedf63f0a35e36b8cc"
       },
       "nss_packages": {
         "url": "https://github.com/laipeng668/nss-packages.git",
-        "revision": "c425674d8feab34a3dc8045f9f4f4890d8fb6ca9"
+        "revision": "f9cb6823d1f182990a3bf508af0999ce3f241305"
       }
     }
   },
   "phicomm-n1": {
     "url": "https://github.com/immortalwrt/immortalwrt.git",
-    "revision": "7e9c221aed5a738a24d2665dc80184a84c9ec595",
+    "revision": "8801380bef723c416a802c27d1d7fd09a87167bf",
     "version": "openwrt-25.12",
     "feeds": {
       "packages": {
         "url": "https://github.com/immortalwrt/packages.git",
-        "revision": "6f8f6461e8a6a0bbc134592d12353700fe698506"
+        "revision": "8d87bed9f6714dfdafe807aedf63f0a35e36b8cc"
       }
     }
   },
   "n1_packager": {
     "url": "https://github.com/ophub/amlogic-s9xxx-openwrt.git",
-    "revision": "52ad5239e6720f5b56c9afafcd7080cbe3cf2881",
-    "kernel": "6.18.59",
-    "kernel_sha256": "89a35f09f23ef406eafc630cf2415ea2131184a034ab748b1aaf52772f866cba",
+    "revision": "0e7165b97d1de58dea635c05cb724f6fece22b0f",
+    "kernel": "6.18.68",
+    "kernel_sha256": "e20881ba970e83245bbbaa58590fe8bdf4898b112b314e0686c5ed358c28a89c",
     "dependencies": {
-      "https://github.com/ophub/u-boot": "e06036570fc7a3ff810d7d5e8b4cb32f3a925f31",
-      "https://github.com/ophub/firmware": "a9d0e8337cc8aa2ca4b482acd7b19c74ce05860f",
-      "https://github.com/ophub/amlogic-s9xxx-armbian": "72621c6f32942e40757deb1a5de63dca575c7658",
-      "https://github.com/ophub/luci-app-amlogic": "869a7ae501d54d9b94742a1165df374b2a4d0e69"
+      "https://github.com/ophub/u-boot": "8bd482373bbcb28b5b663277bb228bbcd6867597",
+      "https://github.com/ophub/firmware": "5f5a4746995dac6d02c59bc7d4d6073dad5ee283",
+      "https://github.com/ophub/amlogic-s9xxx-armbian": "39ddbaef0d21087ed8efed95205db1b8b67fe9d6",
+      "https://github.com/ophub/luci-app-amlogic": "006da042e401d381f793f48c4db0fbf3db7106ab"
     }
   }
 }

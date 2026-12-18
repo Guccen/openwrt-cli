@@ -1,5 +1,22 @@
 # 上游版本同步记录
 
+## 2026-12-18：常规上游源码、软件源与 N1 内核同步
+
+因 `ophub/kernel` `kernel_stable` 滚动清理了旧版 `6.18.59` 内核归档导致 N1 打包下载返回 404，本次将 `configs/sources.json` 中的全部上游源码、feeds、ophub 打包器依赖及 N1 内核同步到当前对应维护分支的最新提交/发布版本，并核对了现有默认包精简、`odhcpd` 补丁、`btrfs-progs` 补丁与 `remake` 钩子的兼容性。
+
+| 组件                          | 维护分支 / 渠道                   | 新锁定值                                                                   |
+| ----------------------------- | --------------------------------- | -------------------------------------------------------------------------- |
+| AX1800 LiBwrt                 | `25.12-nss`                       | `0baf5dbda5951e2b907e8245492ff1e15cfd7bb1`                                 |
+| N1 ImmortalWrt                | `openwrt-25.12`                   | `8801380bef723c416a802c27d1d7fd09a87167bf`                                 |
+| packages feed                 | `openwrt-25.12`                   | `8d87bed9f6714dfdafe807aedf63f0a35e36b8cc`                                 |
+| NSS packages feed             | `NSS-LibWrt`                      | `f9cb6823d1f182990a3bf508af0999ce3f241305`                                 |
+| N1 ophub 打包器               | `main`                            | `0e7165b97d1de58dea635c05cb724f6fece22b0f`                                 |
+| N1 内核包                     | `kernel_stable` 6.18.59 → 6.18.68 | SHA-256 `e20881ba970e83245bbbaa58590fe8bdf4898b112b314e0686c5ed358c28a89c` |
+| `ophub/u-boot`                | `main`                            | `8bd482373bbcb28b5b663277bb228bbcd6867597`                                 |
+| `ophub/firmware`              | `main`                            | `5f5a4746995dac6d02c59bc7d4d6073dad5ee283`                                 |
+| `ophub/amlogic-s9xxx-armbian` | `main`                            | `39ddbaef0d21087ed8efed95205db1b8b67fe9d6`                                 |
+| `ophub/luci-app-amlogic`      | `main`                            | `006da042e401d381f793f48c4db0fbf3db7106ab`                                 |
+
 ## 2026-12-06：直接升级源码以更新 dnsmasq
 
 两台设备分别更新到原有维护分支在核对时的最新提交，直接使用上游提供的 `dnsmasq 2.93-r4`，项目不额外维护或应用 dnsmasq 回补补丁。
