@@ -38,7 +38,7 @@ jobs:
       contents: read
     steps:
       - name: Delete old Code and UI check runs
-        uses: Mattraks/delete-workflow-runs@v2 # v2
+        uses: Mattraks/delete-workflow-runs@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}

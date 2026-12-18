@@ -90,7 +90,7 @@ jobs:
       N1_WAN: ${{ inputs.n1_wan }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7
       - name: Restore verified frontend package
         uses: ./.github/actions/restore-ui
         with:
@@ -108,7 +108,7 @@ jobs:
             device-tree-compiler fdisk bc gperf help2man autoconf automake libtool
           df -h .
       - name: Restore download cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        uses: actions/cache@v6
         with:
           path: build/downloads
           key: downloads-v2-${{ matrix.device }}-${{ hashFiles('configs/sources.json', 'configs/*.config') }}
@@ -118,7 +118,7 @@ jobs:
             downloads-${{ matrix.device }}-
       - name: Restore compiler cache
         id: compiler-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        uses: actions/cache/restore@v6
         with:
           path: build/ccache
           key: compiler-v1-${{ runner.os }}-${{ matrix.device }}-${{ matrix.role }}-${{ hashFiles('configs/sources.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -139,13 +139,13 @@ jobs:
         run: bash scripts/checksum.sh build/artifacts
       - name: Save compiler cache
         if: always() && !cancelled() && steps.compiler-cache.outcome == 'success'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        uses: actions/cache/save@v6
         with:
           path: build/ccache
           key: ${{ steps.compiler-cache.outputs.cache-primary-key }}
       - name: Upload build artifacts and logs
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.device }}-${{ matrix.role }}-${{ github.run_number }}
           path: |
@@ -156,7 +156,7 @@ jobs:
           retention-days: 14
       - name: Preserve N1 rootfs and package after failure
         if: failure() && matrix.device == 'phicomm-n1'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@v7
         with:
           name: n1-${{ matrix.role }}-build-recovery-${{ github.run_number }}
           path: |
