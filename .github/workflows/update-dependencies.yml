@@ -23,13 +23,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  update:
-    name: Check and update dependencies
+  prepare:
+    name: Check, update, and verify code
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    permissions:
-      contents: write
-      pull-requests: write
+    outputs:
+      base-sha: ${{ steps.update.outputs.base_sha }}
+      has-changes: ${{ steps.update.outputs.has_changes }}
+      npm-changed: ${{ steps.update.outputs.npm_changed }}
+      firmware-changed: ${{ steps.update.outputs.firmware_changed }}
     env:
       TZ: Asia/Shanghai
       SCOPE: ${{ inputs.scope || 'all' }}
@@ -43,9 +45,20 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           mkdir -p build
+          echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           python3 scripts/update_dependencies.py --scope "$SCOPE" --summary-file build/dependency-updates.md
           cat build/dependency-updates.md >> "$GITHUB_STEP_SUMMARY"
-          if [[ -n "$(git status --porcelain -- package.json configs/sources.json)" ]]; then
+          npm_changed=false
+          firmware_changed=false
+          if [[ -n "$(git status --porcelain -- package.json)" ]]; then
+            npm_changed=true
+          fi
+          if [[ -n "$(git status --porcelain -- configs/sources.json)" ]]; then
+            firmware_changed=true
+          fi
+          echo "npm_changed=$npm_changed" >> "$GITHUB_OUTPUT"
+          echo "firmware_changed=$firmware_changed" >> "$GITHUB_OUTPUT"
+          if [[ "$npm_changed" == "true" || "$firmware_changed" == "true" ]]; then
             echo "has_changes=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_changes=false" >> "$GITHUB_OUTPUT"
@@ -60,11 +73,15 @@ jobs:
       - name: Refresh frontend lockfile and formatting
         if: steps.update.outputs.has_changes == 'true'
         run: |
-          if [[ -n "$(git status --porcelain -- package.json)" ]]; then
+          if [[ "${{ steps.update.outputs.npm_changed }}" == "true" ]]; then
             bun install
             bun run format
           else
             bun install --frozen-lockfile
+          fi
+          if [[ -n "$(git status --porcelain -- .github/workflows)" ]]; then
+            echo "自动更新不允许修改工作流文件" >&2
+            exit 1
           fi
 
       - name: Check and build frontend
@@ -98,40 +115,135 @@ jobs:
           bun run test:smoke
           bunx playwright test --list
 
-      - name: Create or update dependency PR
+      - name: Package verified update diff
         if: steps.update.outputs.has_changes == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          BRANCH="chore/weekly-dependencies"
-          TITLE="chore: 每周自动更新项目与固件依赖"
+          git diff --binary > build/update.patch
+          test -s build/update.patch
+          if [[ "${{ steps.update.outputs.firmware_changed }}" == "true" ]]; then
+            tar -czf "$RUNNER_TEMP/router-ui.tar.gz" -C build router-ui ui-size.json ui-manifest.json
+          fi
+
+      - name: Upload verified update patch
+        if: steps.update.outputs.has_changes == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: dependency-update-patch-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/update.patch
+            build/dependency-updates.md
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload verified frontend package for firmware check
+        if: steps.update.outputs.firmware_changed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: dependency-update-ui-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/router-ui.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  configure:
+    name: Verify firmware config ${{ matrix.device }} ${{ matrix.role }}
+    needs: prepare
+    if: needs.prepare.outputs.firmware-changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: jdcloud-ax1800
+            role: router
+          - device: phicomm-n1
+            role: bypass
+          - device: phicomm-n1
+            role: router
+    steps:
+      - name: Checkout base commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.base-sha }}
+
+      - name: Download verified update patch
+        uses: actions/download-artifact@v8
+        with:
+          name: dependency-update-patch-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dependency-update-patch
+
+      - name: Download verified frontend package
+        uses: actions/download-artifact@v8
+        with:
+          name: dependency-update-ui-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dependency-update-ui
+
+      - name: Apply updated sources and restore frontend package
+        run: |
+          git apply "$RUNNER_TEMP/dependency-update-patch/update.patch"
+          mkdir -p build
+          tar -xzf "$RUNNER_TEMP/dependency-update-ui/router-ui.tar.gz" -C build
+
+      - name: Install configuration prerequisites
+        timeout-minutes: 15
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 build-essential clang flex bison gawk gettext git \
+            libncurses-dev libssl-dev python3 python3-setuptools rsync swig unzip zlib1g-dev file wget curl
+
+      - name: Resolve and verify updated firmware configuration
+        env:
+          DEVICE: ${{ matrix.device }}
+          ROLE: ${{ matrix.role }}
+        run: bash scripts/configure-firmware.sh "$DEVICE" "$ROLE" eth1
+
+  publish:
+    name: Commit and push verified updates
+    needs: [prepare, configure]
+    if: >-
+      always() &&
+      needs.prepare.result == 'success' &&
+      needs.prepare.outputs.has-changes == 'true' &&
+      (needs.configure.result == 'success' || needs.configure.result == 'skipped')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout default branch
+        uses: actions/checkout@v7
+
+      - name: Download verified update patch
+        uses: actions/download-artifact@v8
+        with:
+          name: dependency-update-patch-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dependency-update-patch
+
+      - name: Commit and push updates to main
+        env:
+          BASE_SHA: ${{ needs.prepare.outputs.base-sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [[ "$(git rev-parse HEAD)" != "$BASE_SHA" ]]; then
+            echo "主分支在校验期间出现新提交，中止自动推送以等待下次校验" >&2
+            exit 1
+          fi
+          git apply "$RUNNER_TEMP/dependency-update-patch/update.patch"
           if [[ -n "$(git status --porcelain -- .github/workflows)" ]]; then
             echo "自动更新不允许修改工作流文件" >&2
             exit 1
           fi
-          git add -u
-          if git diff --cached --quiet; then
-            echo "无已跟踪变更需要提交"
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$BRANCH"
-          git commit -m "$TITLE"
-          git push --force origin "HEAD:refs/heads/$BRANCH"
 
-          {
-            echo "本 PR 由每周定时依赖更新工作流自动生成，并已在本次运行中完成前端检查、构建、浏览器冒烟测试、固件脚本测试及上游补丁兼容性校验。"
-            echo ""
-            cat build/dependency-updates.md
-            echo ""
-            echo "工作流记录：https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          } > build/pr-body.md
-
-          existing=$(gh pr list --state open --head "$BRANCH" --json number --jq '.[0].number // ""')
-          if [[ -n "$existing" ]]; then
-            gh pr edit "$existing" --title "$TITLE" --body-file build/pr-body.md
-          else
-            gh pr create --base "${{ github.event.repository.default_branch }}" --head "$BRANCH" \
-              --title "$TITLE" --body-file build/pr-body.md
+          if [[ -n "$(git status --porcelain -- configs/sources.json)" ]]; then
+            git add configs/sources.json
+            git commit -m "chore: 自动同步上游固件源码与 N1 内核"
           fi
+          if [[ -n "$(git status --porcelain)" ]]; then
+            git add -u
+            git commit -m "chore: 自动升级前端与 Bun 依赖"
+          fi
+          git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
+          cat "$RUNNER_TEMP/dependency-update-patch/dependency-updates.md" >> "$GITHUB_STEP_SUMMARY"
