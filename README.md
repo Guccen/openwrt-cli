@@ -41,7 +41,7 @@
 
 在 [GitHub Actions](https://github.com/Guccen/openwrt-cli/actions/workflows/build.yml) 手动运行 **Build lightweight firmware**，默认同时构建三种镜像并发布到 [Releases](https://github.com/Guccen/openwrt-cli/releases)。源码版本固定，复用下载与编译缓存；镜像生成成功与实机功能验收分别记录。
 
-本地使用 Bun 1.4.4、Node.js 22.12 或以上版本：
+本地使用 Bun 1.4.5、Node.js 22.12 或以上版本：
 
 ```sh
 bun install --frozen-lockfile
