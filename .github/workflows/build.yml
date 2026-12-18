@@ -85,8 +85,6 @@ jobs:
     needs: [plan, checks]
     runs-on: ubuntu-24.04
     timeout-minutes: 360
-    permissions:
-      contents: write
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.targets) }}
@@ -172,8 +170,41 @@ jobs:
             build/openwrt/bin/packages/**/router-ui-*.apk
           if-no-files-found: warn
           retention-days: 14
+      - name: Upload verified release bundle
+        if: success() && (github.event_name == 'schedule' || inputs.publish)
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.device }}-${{ matrix.role }}-${{ github.run_number }}
+          path: build/artifacts/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish ${{ matrix.device }} ${{ matrix.role }}
+    needs: [plan, build]
+    if: github.event_name == 'schedule' || inputs.publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.targets) }}
+    env:
+      TZ: Asia/Shanghai
+      DEVICE: ${{ matrix.device }}
+      ROLE: ${{ matrix.role }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Download verified release bundle
+        uses: actions/download-artifact@v8
+        with:
+          name: release-${{ matrix.device }}-${{ matrix.role }}-${{ github.run_number }}
+          path: build/artifacts
+      - name: Verify release bundle checksums
+        run: (cd build/artifacts && sha256sum -c sha256sums)
       - name: Publish versioned release
-        if: github.event_name == 'schedule' || inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
           IS_PRERELEASE: ${{ github.event_name == 'schedule' || inputs.prerelease }}
