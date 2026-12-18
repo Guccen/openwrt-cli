@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 import firmware
 import n1_packer
+import odhcpd_patch
 
 
 class FirmwareTests(unittest.TestCase):
@@ -308,6 +309,37 @@ exit 0
             self.assertIn("CONFIG_PACKAGE_sfdisk=y\n", config)
             self.assertIn("CONFIG_TARGET_armsr_armv8_DEVICE_generic=y\n", config)
             self.assertIn("CONFIG_PACKAGE_ppp=y\n", config)
+
+    def test_odhcpd_patch_accepts_audited_revisions_and_rejects_drift(self):
+        for revision in odhcpd_patch.REVISIONS:
+            with self.subTest(revision=revision), tempfile.TemporaryDirectory() as temp:
+                package = Path(temp)
+                (package / "Makefile").write_text(
+                    f"PKG_NAME:=odhcpd\nPKG_RELEASE:=1\nPKG_SOURCE_VERSION:={revision}\n",
+                    encoding="utf-8",
+                    newline="\n",
+                )
+                result = odhcpd_patch.prepare(package)
+                self.assertEqual(result["revision"], revision)
+                self.assertEqual(result["release"], 2)
+                self.assertIn("PKG_RELEASE:=2\n", (package / "Makefile").read_text(encoding="utf-8"))
+                self.assertTrue((package / "patches" / odhcpd_patch.PATCH.name).is_file())
+        with tempfile.TemporaryDirectory() as temp:
+            package = Path(temp)
+            (package / "Makefile").write_text(
+                "PKG_NAME:=odhcpd\nPKG_RELEASE:=1\nPKG_SOURCE_VERSION:=0000000000000000000000000000000000000000\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            with self.assertRaisesRegex(ValueError, "上游版本已变化"):
+                odhcpd_patch.prepare(package)
+            (package / "Makefile").write_text(
+                f"PKG_NAME:=odhcpd\nPKG_RELEASE:=2\nPKG_SOURCE_VERSION:={odhcpd_patch.REVISIONS[0]}\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            with self.assertRaisesRegex(ValueError, "修订号已变化"):
+                odhcpd_patch.prepare(package)
 
 
 if __name__ == "__main__":

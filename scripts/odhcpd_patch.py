@@ -10,14 +10,20 @@ import shutil
 
 ROOT = Path(__file__).resolve().parent.parent
 PATCH = ROOT / "patches/odhcpd/900-keep-configured-interfaces.patch"
-REVISION = "5d7be43f8b9dec0eb47e245cfab81108bb131273"
+# 已人工核对 src/config.c 未移除 IFF_RUNNING 限制且补丁兼容的上游提交。
+REVISIONS = (
+    "5d7be43f8b9dec0eb47e245cfab81108bb131273",
+    "f2d9ebda9e0c3c4d6c725157ea8f09587103a7c5",
+)
 
 
 def prepare(package):
     makefile = package / "Makefile"
     text = makefile.read_text(encoding="utf-8")
-    if not re.search(rf"(?m)^PKG_SOURCE_VERSION\s*:?=\s*{REVISION}\s*$", text):
+    match = re.search(r"(?m)^PKG_SOURCE_VERSION\s*:?=\s*([a-f0-9]{40})[ \t]*$", text)
+    if not match or match[1] not in REVISIONS:
         raise ValueError("地址分配服务上游版本已变化，需要重新审核断链恢复补丁")
+    revision = match[1]
     # 使用独立修订号，避免仿真安装时仍沿用官方未修正的软件包。
     text, count = re.subn(r"(?m)^PKG_RELEASE\s*:?=\s*1[ \t]*$", "PKG_RELEASE:=2", text)
     if count != 1:
@@ -26,7 +32,7 @@ def prepare(package):
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(PATCH, destination)
     makefile.write_text(text, encoding="utf-8", newline="\n")
-    return {"revision": REVISION, "release": 2, "patch_sha256": hashlib.sha256(PATCH.read_bytes()).hexdigest()}
+    return {"revision": revision, "release": 2, "patch_sha256": hashlib.sha256(PATCH.read_bytes()).hexdigest()}
 
 
 if __name__ == "__main__":
