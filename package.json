@@ -37,7 +37,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
-    "bun-types": "1.4.5",
+    "bun-types": "1.5.0",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
     "shadcn": "4.24.1",
@@ -49,5 +49,5 @@
   "engines": {
     "node": ">=22.12"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.5.0"
 }
