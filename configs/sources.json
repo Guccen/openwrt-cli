@@ -28,12 +28,12 @@
   "n1_packager": {
     "url": "https://github.com/ophub/amlogic-s9xxx-openwrt.git",
     "revision": "0e7165b97d1de58dea635c05cb724f6fece22b0f",
-    "kernel": "6.18.68",
-    "kernel_sha256": "e20881ba970e83245bbbaa58590fe8bdf4898b112b314e0686c5ed358c28a89c",
+    "kernel": "6.18.70",
+    "kernel_sha256": "ef5d3b22a88ab973d43d43e757f2ef141cb76127ebef9f68a6687fcf211ddaee",
     "dependencies": {
       "https://github.com/ophub/u-boot": "8bd482373bbcb28b5b663277bb228bbcd6867597",
       "https://github.com/ophub/firmware": "5f5a4746995dac6d02c59bc7d4d6073dad5ee283",
-      "https://github.com/ophub/amlogic-s9xxx-armbian": "39ddbaef0d21087ed8efed95205db1b8b67fe9d6",
+      "https://github.com/ophub/amlogic-s9xxx-armbian": "87d04396a57907adace94c3330f3ef49cd38b48a",
       "https://github.com/ophub/luci-app-amlogic": "006da042e401d381f793f48c4db0fbf3db7106ab"
     }
   }
